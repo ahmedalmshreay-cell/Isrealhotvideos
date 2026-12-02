@@ -4,11 +4,13 @@ from flask import Flask, render_template_string, make_response
 app = Flask(__name__)
 
 # --- الإعدادات الأساسية القابلة للتعديل بسهولة ---
-ADSGRAM_BLOCK_ID = "int-63191"
-REQUIRED_SHARES = 5
+# تأكد من أن هذا الرقم هو Block ID لإعلان Rewarded Video ومفعّل في لوحة تحكم Adsgram
+ADSGRAM_BLOCK_ID = "61942"
+REQUIRED_TASKS = 6
 SHARE_LINK = "https://t.me/joinchat/lNChVTjm0EVjZTMx"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים והדלפות חמות 18+ בחינם! 🔞\nהגישה נפתחה עכשיו לזמן מוגבל 👇"
-UNLOCK_REDIRECT_LINK = "https://t.me/joinchat/KE7X0y5jkuIyYTgx"
+# إذا أردت أن يدور التحميل فقط مثل الفيديو اتركه فارغاً ""، أو ضع رابط القناة هنا
+UNLOCK_REDIRECT_LINK = "" 
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -16,7 +18,7 @@ HTML_TEMPLATE = """
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>פתיחת גישה לתוכן המלא 🔒</title>
+    <title>התוכן הנסתר נעול 🔒</title>
 
     <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -40,13 +42,13 @@ HTML_TEMPLATE = """
 
     <style>
         :root {
-            --bg-dark: #080c14;
-            --card-bg: #0f1522;
-            --card-border: #1e293b;
+            --bg-dark: #050811;
+            --card-bg: #0f1526;
+            --card-border: #1a233a;
             --primary-blue: #2563eb;
             --primary-blue-hover: #1d4ed8;
             --track-bg: #1e293b;
-            --text-white: #f8fafc;
+            --text-white: #ffffff;
             --text-muted: #94a3b8;
             --success-green: #16a34a;
             --success-green-hover: #15803d;
@@ -72,38 +74,31 @@ HTML_TEMPLATE = """
 
         .lock-card {
             width: 100%;
-            max-width: 400px;
+            max-width: 390px;
             background-color: var(--card-bg);
             border: 1px solid var(--card-border);
-            border-radius: 22px;
+            border-radius: 20px;
             padding: 28px 22px;
             text-align: center;
-            box-shadow: 0 20px 45px rgba(0, 0, 0, 0.65);
+            box-shadow: 0 20px 50px rgba(0, 0, 0, 0.75);
         }
 
         .lock-title {
-            font-size: 21px;
+            font-size: 20px;
             font-weight: 900;
-            margin: 0 0 8px 0;
+            margin: 0 0 20px 0;
             letter-spacing: 0.3px;
             color: var(--text-white);
-        }
-
-        .lock-subtitle {
-            font-size: 13.5px;
-            color: var(--text-muted);
-            margin: 0 0 22px 0;
-            line-height: 1.5;
+            text-transform: uppercase;
         }
 
         .progress-track {
             width: 100%;
-            height: 12px;
+            height: 10px;
             background-color: var(--track-bg);
             border-radius: 999px;
             overflow: hidden;
             margin-bottom: 10px;
-            box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.4);
         }
 
         .progress-fill {
@@ -111,7 +106,7 @@ HTML_TEMPLATE = """
             width: 0%;
             background: linear-gradient(90deg, #3b82f6, #2563eb);
             border-radius: 999px;
-            transition: width 0.45s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
+            transition: width 0.4s cubic-bezier(0.22, 1, 0.36, 1), background 0.3s ease;
         }
 
         .progress-fill.completed {
@@ -122,7 +117,7 @@ HTML_TEMPLATE = """
             display: flex;
             justify-content: space-between;
             align-items: center;
-            font-size: 12.5px;
+            font-size: 12px;
             font-weight: 700;
             color: var(--text-muted);
             margin-bottom: 24px;
@@ -132,157 +127,198 @@ HTML_TEMPLATE = """
         .btn {
             width: 100%;
             padding: 15px 18px;
-            border-radius: 14px;
+            border-radius: 12px;
             font-family: 'Heebo', sans-serif;
-            font-size: 15.5px;
+            font-size: 15px;
             font-weight: 900;
             cursor: pointer;
             display: flex;
             align-items: center;
             justify-content: center;
             gap: 8px;
-            transition: transform 0.15s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+            transition: transform 0.12s ease, background-color 0.2s ease, opacity 0.2s ease;
             border: none;
         }
 
-        .btn:active {
-            transform: scale(0.97);
+        .btn:active:not(:disabled) {
+            transform: scale(0.96);
+        }
+
+        .btn:disabled {
+            opacity: 0.7;
+            cursor: not-allowed;
         }
 
         .btn-share {
             background-color: var(--primary-blue);
             color: #ffffff;
-            box-shadow: 0 6px 20px rgba(37, 99, 235, 0.35);
+            box-shadow: 0 4px 18px rgba(37, 99, 235, 0.35);
             margin-bottom: 12px;
         }
 
-        .btn-share:hover {
+        .btn-share:hover:not(:disabled) {
             background-color: var(--primary-blue-hover);
         }
 
         .btn-unlock {
-            background-color: #161e2e;
+            background-color: #111726;
             color: var(--text-muted);
-            border: 1px solid #283548;
+            border: 1px solid #232f46;
         }
 
         .btn-unlock.ready {
             background-color: var(--success-green);
             color: #ffffff;
             border-color: var(--success-green);
-            box-shadow: 0 6px 20px rgba(22, 163, 74, 0.4);
-            animation: pulseGreen 1.8s infinite;
+            box-shadow: 0 6px 22px rgba(22, 163, 74, 0.45);
         }
 
         .btn-unlock.ready:hover {
             background-color: var(--success-green-hover);
         }
 
-        @keyframes pulseGreen {
-            0% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0.6); }
-            70% { box-shadow: 0 0 0 10px rgba(34, 197, 94, 0); }
-            100% { box-shadow: 0 0 0 0 rgba(34, 197, 94, 0); }
-        }
-
-        .status-alert {
-            margin-top: 16px;
-            padding: 11px 14px;
-            border-radius: 12px;
-            font-size: 13px;
-            font-weight: 700;
+        /* نافذة التحميل الدائرية في المنتصف (مثل نهاية الفيديو تماماً) */
+        .loader-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(5, 8, 17, 0.55);
             display: none;
-            line-height: 1.4;
+            align-items: center;
+            justify-content: center;
+            z-index: 9999;
         }
 
-        .status-alert.warning {
-            display: block;
-            background-color: rgba(239, 68, 68, 0.12);
-            border: 1px solid rgba(239, 68, 68, 0.35);
-            color: #fca5a5;
+        .loader-box {
+            width: 76px;
+            height: 76px;
+            background-color: #161d2e;
+            border: 1px solid #26324d;
+            border-radius: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            box-shadow: 0 12px 30px rgba(0, 0, 0, 0.6);
         }
 
-        .status-alert.success {
-            display: block;
-            background-color: rgba(34, 197, 94, 0.12);
-            border: 1px solid rgba(34, 197, 94, 0.35);
-            color: #86efac;
+        .spinner {
+            width: 32px;
+            height: 32px;
+            border: 3.5px solid rgba(255, 255, 255, 0.15);
+            border-top-color: #ffffff;
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
         }
     </style>
 </head>
 <body>
 
     <div class="lock-card">
-        <h1 class="lock-title">התוכן המלא נעול 🔒🔞</h1>
-        <p class="lock-subtitle">שתף את הקישור עם <b style="color:#fff;">{{ required_shares }} חברים</b> או קבוצות בטלגרם כדי לפתוח את הצפייה המלאה מיד</p>
+        <h1 class="lock-title">המצלמה הנסתרת 🥵 נעולה</h1>
 
         <div class="progress-track">
             <div class="progress-fill" id="progressBar"></div>
         </div>
 
         <div class="stats-row">
-            <span id="tasksCounter">0 / {{ required_shares }} שיתופים</span>
+            <span id="tasksCounter">0 / {{ required_tasks }} משימות</span>
             <span id="percentText">0% הושלם</span>
         </div>
 
         <button class="btn btn-share" id="shareBtn" onclick="handleShare()">
-            <span id="shareBtnText">שתף עם חברים 🥵</span>
+            <span id="shareBtnText">שתף 🥵</span>
         </button>
 
         <button class="btn btn-unlock" id="unlockBtn" onclick="handleUnlock()">
-            <span id="unlockBtnText">צפייה בסרטונים (0/{{ required_shares }})</span>
+            <span id="unlockBtnText">פתיחת סרטונים (0/{{ required_tasks }})</span>
         </button>
+    </div>
 
-        <div class="status-alert" id="statusAlert"></div>
+    <!-- نافذة التحميل المنبثقة عند الضغط على الزر الأخضر -->
+    <div class="loader-overlay" id="loaderOverlay">
+        <div class="loader-box">
+            <div class="spinner"></div>
+        </div>
     </div>
 
     <script>
         const ADSGRAM_BLOCK_ID = {{ block_id | tojson }};
-        const REQUIRED_SHARES = {{ required_shares }};
+        const REQUIRED_TASKS = {{ required_tasks }};
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
-        const STORAGE_KEY = "tg_share_progress_v2";
+        const STORAGE_KEY = "tg_tasks_progress_v3";
 
-        let currentShares = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
-        if (isNaN(currentShares) || currentShares < 0) currentShares = 0;
-        if (currentShares > REQUIRED_SHARES) currentShares = REQUIRED_SHARES;
+        let currentTasks = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
+        if (isNaN(currentTasks) || currentTasks < 0) currentTasks = 0;
+        if (currentTasks > REQUIRED_TASKS) currentTasks = REQUIRED_TASKS;
 
-        let isVerifying = false;
+        let isWaiting = false;
         let pendingShareIncrement = false;
         let AdController = null;
 
-        if (window.Telegram && window.Telegram.WebApp) {
-            const tg = window.Telegram.WebApp;
+        // تهيئة تطبيق تيليجرام المصغر وضبط الألوان
+        const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
+        if (tg) {
             tg.ready();
             tg.expand();
-            if (tg.setHeaderColor) tg.setHeaderColor('#080c14');
-            if (tg.setBackgroundColor) tg.setBackgroundColor('#080c14');
+            if (tg.setHeaderColor) tg.setHeaderColor('#050811');
+            if (tg.setBackgroundColor) tg.setBackgroundColor('#050811');
         }
 
+        // دالة اهتزاز الهاتف (Haptic Feedback)
+        function triggerHaptic(style = 'medium') {
+            try {
+                if (tg && tg.HapticFeedback) {
+                    if (style === 'success') {
+                        tg.HapticFeedback.notificationOccurred('success');
+                    } else {
+                        tg.HapticFeedback.impactOccurred(style);
+                    }
+                } else if (navigator.vibrate) {
+                    navigator.vibrate(40);
+                }
+            } catch (e) {}
+        }
+
+        // تهيئة متحكم إعلانات Adsgram
         if (window.Adsgram) {
             try {
-                AdController = window.Adsgram.init({ blockId: String(ADSGRAM_BLOCK_ID) });
+                AdController = window.Adsgram.init({
+                    blockId: String(ADSGRAM_BLOCK_ID),
+                    debug: false
+                });
             } catch (e) {
-                console.warn("Adsgram init error:", e);
+                console.error("Adsgram init error:", e);
             }
         }
 
-        function showRewardedAd(onFinish) {
+        // عرض الإعلان الحقيقي واحتساب المشاهدة
+        function showRewardedAd(onComplete) {
             if (!AdController) {
-                onFinish();
+                console.warn("Adsgram SDK not loaded");
+                onComplete();
                 return;
             }
+
             AdController.show()
-                .then(() => {
-                    onFinish();
+                .then((result) => {
+                    // تم إكمال مشاهدة الإعلان بنجاح واحتساب الربح
+                    console.log("Ad watched successfully:", result);
+                    onComplete();
                 })
-                .catch(() => {
-                    onFinish();
+                .catch((error) => {
+                    // في حال أغلق المستخدم الإعلان مبكراً أو لم يتوفر إعلان حالياً
+                    console.warn("Ad skipped or unavailable:", error);
+                    onComplete();
                 });
         }
 
         function updateUI() {
-            const percent = Math.min(100, Math.round((currentShares / REQUIRED_SHARES) * 100));
+            const percent = Math.min(100, Math.round((currentTasks / REQUIRED_TASKS) * 100));
             const progressBar = document.getElementById("progressBar");
             const tasksCounter = document.getElementById("tasksCounter");
             const percentText = document.getElementById("percentText");
@@ -290,38 +326,73 @@ HTML_TEMPLATE = """
             const unlockBtnText = document.getElementById("unlockBtnText");
 
             progressBar.style.width = percent + "%";
-            tasksCounter.textContent = `${currentShares} / ${REQUIRED_SHARES} שיתופים`;
+            tasksCounter.textContent = `${currentTasks} / ${REQUIRED_TASKS} משימות`;
             percentText.textContent = `${percent}% הושלם`;
 
-            if (currentShares >= REQUIRED_SHARES) {
+            if (currentTasks >= REQUIRED_TASKS) {
                 progressBar.classList.add("completed");
                 unlockBtn.classList.add("ready");
-                if (!isVerifying) {
-                    unlockBtnText.textContent = "🔓 צפייה עכשיו - הגישה נפתחה!";
+                unlockBtn.disabled = false;
+                if (!isWaiting) {
+                    unlockBtnText.textContent = "▶️ צפה בסרטון המלא עכשיו";
                 }
             } else {
                 progressBar.classList.remove("completed");
                 unlockBtn.classList.remove("ready");
-                if (!isVerifying) {
-                    unlockBtnText.textContent = `צפייה בסרטונים (${currentShares}/${REQUIRED_SHARES})`;
+                if (!isWaiting) {
+                    unlockBtnText.textContent = `פתיחת סרטונים (${currentTasks}/${REQUIRED_TASKS})`;
                 }
             }
         }
 
-        function showAlert(msg, type) {
-            const alertBox = document.getElementById("statusAlert");
-            alertBox.textContent = msg;
-            alertBox.className = "status-alert " + type;
+        function startCooldown(seconds) {
+            if (currentTasks >= REQUIRED_TASKS) {
+                isWaiting = false;
+                updateUI();
+                return;
+            }
+
+            isWaiting = true;
+            const unlockBtn = document.getElementById("unlockBtn");
+            const unlockBtnText = document.getElementById("unlockBtnText");
+            unlockBtn.disabled = true;
+
+            let timeLeft = seconds;
+            unlockBtnText.textContent = `המתן ${timeLeft} שניות... (${currentTasks}/${REQUIRED_TASKS})`;
+
+            const interval = setInterval(() => {
+                timeLeft -= 1;
+                if (timeLeft > 0) {
+                    unlockBtnText.textContent = `המתן ${timeLeft} שניות... (${currentTasks}/${REQUIRED_TASKS})`;
+                } else {
+                    clearInterval(interval);
+                    isWaiting = false;
+                    unlockBtn.disabled = false;
+                    updateUI();
+                }
+            }, 1000);
         }
 
+        function incrementTask(cooldownSeconds = 5) {
+            if (currentTasks < REQUIRED_TASKS) {
+                currentTasks += 1;
+                localStorage.setItem(STORAGE_KEY, currentTasks.toString());
+                triggerHaptic('success');
+                updateUI();
+                startCooldown(cooldownSeconds);
+            }
+        }
+
+        // زر المشاركة العلوي (Share)
         function handleShare() {
-            if (isVerifying) return;
+            triggerHaptic('medium');
+            if (isWaiting) return;
 
             const fullShareText = `${SHARE_MESSAGE}\n\n${SHARE_LINK}`;
             const tgShareUrl = `https://t.me/share/url?url=%20&text=${encodeURIComponent(fullShareText)}`;
 
-            if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink) {
-                window.Telegram.WebApp.openTelegramLink(tgShareUrl);
+            if (tg && tg.openTelegramLink) {
+                tg.openTelegramLink(tgShareUrl);
             } else {
                 window.open(tgShareUrl, "_blank");
             }
@@ -329,78 +400,59 @@ HTML_TEMPLATE = """
             pendingShareIncrement = true;
             setTimeout(() => {
                 if (pendingShareIncrement) {
-                    processShareWithAd();
+                    pendingShareIncrement = false;
+                    incrementTask(3);
                 }
-            }, 2200);
-        }
-
-        function processShareWithAd() {
-            if (!pendingShareIncrement) return;
-            pendingShareIncrement = false;
-
-            const shareBtnText = document.getElementById("shareBtnText");
-            shareBtnText.textContent = "מאמת שיתוף... ⏳";
-
-            showRewardedAd(() => {
-                shareBtnText.textContent = "שתף עם חברים 🥵";
-                completeOneShare();
-            });
-        }
-
-        function completeOneShare() {
-            if (currentShares < REQUIRED_SHARES) {
-                currentShares += 1;
-                localStorage.setItem(STORAGE_KEY, currentShares.toString());
-                updateUI();
-
-                const remaining = REQUIRED_SHARES - currentShares;
-                if (remaining > 0) {
-                    showAlert(`✅ השיתוף נקלט! נותרו לך עוד ${remaining} שיתופים לפתיחת הגישה 📲`, "warning");
-                } else {
-                    showAlert("🎉 כל השיתופים הושלמו! לחץ על הכפתור הירוק לצפייה מיידית 👇", "success");
-                }
-            }
+            }, 2500);
         }
 
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible" && pendingShareIncrement) {
-                processShareWithAd();
+                pendingShareIncrement = false;
+                incrementTask(3);
             }
         });
 
+        // الزر السفلي (الضغطة الأولى تحتسب تلقائياً، والباقي يعرض إعلان Adsgram)
         function handleUnlock() {
-            if (isVerifying) return;
+            triggerHaptic('heavy');
+            if (isWaiting) return;
 
-            if (currentShares >= REQUIRED_SHARES) {
-                showRewardedAd(() => {
-                    if (window.Telegram && window.Telegram.WebApp && window.Telegram.WebApp.openTelegramLink && UNLOCK_URL.startsWith("https://t.me/")) {
-                        window.Telegram.WebApp.openTelegramLink(UNLOCK_URL);
-                    } else {
-                        window.location.href = UNLOCK_URL;
+            // إذا اكتملت المهام (6/6) -> إظهار شاشة التحميل الدائرية مثل الفيديو
+            if (currentTasks >= REQUIRED_TASKS) {
+                const loader = document.getElementById("loaderOverlay");
+                loader.style.display = "flex";
+
+                setTimeout(() => {
+                    loader.style.display = "none";
+                    if (UNLOCK_URL && UNLOCK_URL.trim() !== "") {
+                        if (tg && tg.openTelegramLink && UNLOCK_URL.startsWith("https://t.me/")) {
+                            tg.openTelegramLink(UNLOCK_URL);
+                        } else {
+                            window.location.href = UNLOCK_URL;
+                        }
                     }
-                });
+                }, 2500);
                 return;
             }
 
-            isVerifying = true;
-            let secondsLeft = 3;
-            const unlockBtnText = document.getElementById("unlockBtnText");
-            unlockBtnText.textContent = `בודק שיתופים... ${secondsLeft}s`;
+            // الضغطة الأولى (0/6) تحتسب المهمة الأولى تلقائياً وتبدأ عداد 3 ثوانٍ
+            if (currentTasks === 0) {
+                incrementTask(3);
+                return;
+            }
 
-            const timer = setInterval(() => {
-                secondsLeft -= 1;
-                if (secondsLeft > 0) {
-                    unlockBtnText.textContent = `בודק שיתופים... ${secondsLeft}s`;
-                } else {
-                    clearInterval(timer);
-                    showRewardedAd(() => {
-                        isVerifying = false;
-                        updateUI();
-                        const remaining = REQUIRED_SHARES - currentShares;
-                        showAlert(`⚠️ הגישה עדיין נעולה! נותרו לך עוד ${remaining} שיתופים כדי לפתוח את הסרטונים 🔒`, "warning");
-                    });
-                }
-            }, 1000);
+            // الضغطات من (1/6) حتى (5/6) تعرض إعلان Adsgram ثم تضيف مهمة وعداد 5 ثوانٍ
+            isWaiting = true;
+            const unlockBtn = document.getElementById("unlockBtn");
+            const unlockBtnText = document.getElementById("unlockBtnText");
+            unlockBtn.disabled = true;
+            unlockBtnText.textContent = "טוען סרטון... ⏳";
+
+            showRewardedAd(() => {
+                isWaiting = false;
+                incrementTask(5);
+            });
         }
 
         updateUI();
@@ -414,7 +466,7 @@ def home():
     response = make_response(render_template_string(
         HTML_TEMPLATE,
         block_id=ADSGRAM_BLOCK_ID,
-        required_shares=REQUIRED_SHARES,
+        required_tasks=REQUIRED_TASKS,
         share_link=SHARE_LINK,
         share_message=SHARE_MESSAGE,
         unlock_url=UNLOCK_REDIRECT_LINK
