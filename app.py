@@ -4,7 +4,7 @@ from flask import Flask, render_template_string, make_response
 app = Flask(__name__)
 
 # --- الإعدادات الأساسية القابلة للتعديل بسهولة ---
-ADSGRAM_BLOCK_ID = "63191"
+ADSGRAM_BLOCK_ID = "int-63191"
 REQUIRED_SHARES = 5
 SHARE_LINK = "https://t.me/joinchat/lNChVTjm0EVjZTMx"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים והדלפות חמות 18+ בחינם! 🔞\nהגישה נפתחה עכשיו לזמן מוגבל 👇"
