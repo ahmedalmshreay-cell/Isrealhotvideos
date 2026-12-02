@@ -4,13 +4,11 @@ from flask import Flask, render_template_string, make_response
 app = Flask(__name__)
 
 # --- الإعدادات الأساسية القابلة للتعديل بسهولة ---
-# تأكد من أن هذا الرقم هو Block ID لإعلان Rewarded Video ومفعّل في لوحة تحكم Adsgram
 ADSGRAM_BLOCK_ID = "61942"
 REQUIRED_TASKS = 6
 SHARE_LINK = "https://t.me/joinchat/lNChVTjm0EVjZTMx"
-SHARE_MESSAGE = "🔥 סרטונים בלעדיים והדלפות חמות 18+ בחינם! 🔞\nהגישה נפתחה עכשיו לזמן מוגבל 👇"
-# إذا أردت أن يدور التحميل فقط مثل الفيديو اتركه فارغاً ""، أو ضع رابط القناة هنا
-UNLOCK_REDIRECT_LINK = "" 
+SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
+UNLOCK_REDIRECT_LINK = ""
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -177,7 +175,6 @@ HTML_TEMPLATE = """
             background-color: var(--success-green-hover);
         }
 
-        /* نافذة التحميل الدائرية في المنتصف (مثل نهاية الفيديو تماماً) */
         .loader-overlay {
             position: fixed;
             inset: 0;
@@ -237,7 +234,6 @@ HTML_TEMPLATE = """
         </button>
     </div>
 
-    <!-- نافذة التحميل المنبثقة عند الضغط على الزر الأخضر -->
     <div class="loader-overlay" id="loaderOverlay">
         <div class="loader-box">
             <div class="spinner"></div>
@@ -250,17 +246,15 @@ HTML_TEMPLATE = """
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
-        const STORAGE_KEY = "tg_tasks_progress_v3";
+        const STORAGE_KEY = "tg_tasks_progress_v4";
 
         let currentTasks = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
         if (isNaN(currentTasks) || currentTasks < 0) currentTasks = 0;
         if (currentTasks > REQUIRED_TASKS) currentTasks = REQUIRED_TASKS;
 
         let isWaiting = false;
-        let pendingShareIncrement = false;
         let AdController = null;
 
-        // تهيئة تطبيق تيليجرام المصغر وضبط الألوان
         const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
         if (tg) {
             tg.ready();
@@ -269,7 +263,6 @@ HTML_TEMPLATE = """
             if (tg.setBackgroundColor) tg.setBackgroundColor('#050811');
         }
 
-        // دالة اهتزاز الهاتف (Haptic Feedback)
         function triggerHaptic(style = 'medium') {
             try {
                 if (tg && tg.HapticFeedback) {
@@ -284,7 +277,6 @@ HTML_TEMPLATE = """
             } catch (e) {}
         }
 
-        // تهيئة متحكم إعلانات Adsgram
         if (window.Adsgram) {
             try {
                 AdController = window.Adsgram.init({
@@ -296,23 +288,17 @@ HTML_TEMPLATE = """
             }
         }
 
-        // عرض الإعلان الحقيقي واحتساب المشاهدة
         function showRewardedAd(onComplete) {
             if (!AdController) {
-                console.warn("Adsgram SDK not loaded");
                 onComplete();
                 return;
             }
 
             AdController.show()
-                .then((result) => {
-                    // تم إكمال مشاهدة الإعلان بنجاح واحتساب الربح
-                    console.log("Ad watched successfully:", result);
+                .then(() => {
                     onComplete();
                 })
-                .catch((error) => {
-                    // في حال أغلق المستخدم الإعلان مبكراً أو لم يتوفر إعلان حالياً
-                    console.warn("Ad skipped or unavailable:", error);
+                .catch(() => {
                     onComplete();
                 });
         }
@@ -383,12 +369,9 @@ HTML_TEMPLATE = """
             }
         }
 
-        // زر المشاركة العلوي (Share)
+        // زر المشاركة العلوي: بدون اهتزاز وبدون احتساب أي مهمة
         function handleShare() {
-            triggerHaptic('medium');
-            if (isWaiting) return;
-
-            const fullShareText = `${SHARE_MESSAGE}\n\n${SHARE_LINK}`;
+            const fullShareText = `${SHARE_MESSAGE}\n${SHARE_LINK}`;
             const tgShareUrl = `https://t.me/share/url?url=%20&text=${encodeURIComponent(fullShareText)}`;
 
             if (tg && tg.openTelegramLink) {
@@ -396,29 +379,13 @@ HTML_TEMPLATE = """
             } else {
                 window.open(tgShareUrl, "_blank");
             }
-
-            pendingShareIncrement = true;
-            setTimeout(() => {
-                if (pendingShareIncrement) {
-                    pendingShareIncrement = false;
-                    incrementTask(3);
-                }
-            }, 2500);
         }
 
-        document.addEventListener("visibilitychange", () => {
-            if (document.visibilityState === "visible" && pendingShareIncrement) {
-                pendingShareIncrement = false;
-                incrementTask(3);
-            }
-        });
-
-        // الزر السفلي (الضغطة الأولى تحتسب تلقائياً، والباقي يعرض إعلان Adsgram)
+        // الزر السفلي: يهتز عند الضغط ويحتسب الأولى تلقائياً ثم يعرض إعلان Adsgram
         function handleUnlock() {
             triggerHaptic('heavy');
             if (isWaiting) return;
 
-            // إذا اكتملت المهام (6/6) -> إظهار شاشة التحميل الدائرية مثل الفيديو
             if (currentTasks >= REQUIRED_TASKS) {
                 const loader = document.getElementById("loaderOverlay");
                 loader.style.display = "flex";
@@ -436,13 +403,11 @@ HTML_TEMPLATE = """
                 return;
             }
 
-            // الضغطة الأولى (0/6) تحتسب المهمة الأولى تلقائياً وتبدأ عداد 3 ثوانٍ
             if (currentTasks === 0) {
                 incrementTask(3);
                 return;
             }
 
-            // الضغطات من (1/6) حتى (5/6) تعرض إعلان Adsgram ثم تضيف مهمة وعداد 5 ثوانٍ
             isWaiting = true;
             const unlockBtn = document.getElementById("unlockBtn");
             const unlockBtnText = document.getElementById("unlockBtnText");
