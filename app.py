@@ -246,12 +246,9 @@ HTML_TEMPLATE = """
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
-        const STORAGE_KEY = "tg_tasks_progress_v4";
 
-        let currentTasks = parseInt(localStorage.getItem(STORAGE_KEY) || "0", 10);
-        if (isNaN(currentTasks) || currentTasks < 0) currentTasks = 0;
-        if (currentTasks > REQUIRED_TASKS) currentTasks = REQUIRED_TASKS;
-
+        // يبدأ دائماً من 0 عند كل فتح للتطبيق
+        let currentTasks = 0;
         let isWaiting = false;
         let AdController = null;
 
@@ -362,14 +359,12 @@ HTML_TEMPLATE = """
         function incrementTask(cooldownSeconds = 5) {
             if (currentTasks < REQUIRED_TASKS) {
                 currentTasks += 1;
-                localStorage.setItem(STORAGE_KEY, currentTasks.toString());
                 triggerHaptic('success');
                 updateUI();
                 startCooldown(cooldownSeconds);
             }
         }
 
-        // زر المشاركة العلوي: بدون اهتزاز وبدون احتساب أي مهمة
         function handleShare() {
             const fullShareText = `${SHARE_MESSAGE}\n${SHARE_LINK}`;
             const tgShareUrl = `https://t.me/share/url?url=%20&text=${encodeURIComponent(fullShareText)}`;
@@ -381,7 +376,6 @@ HTML_TEMPLATE = """
             }
         }
 
-        // الزر السفلي: يهتز عند الضغط ويحتسب الأولى تلقائياً ثم يعرض إعلان Adsgram
         function handleUnlock() {
             triggerHaptic('heavy');
             if (isWaiting) return;
