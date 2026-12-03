@@ -21,8 +21,8 @@ HTML_TEMPLATE = """
     <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-    <!-- OnClickA Telegram Mini Apps (TMA) SDK -->
-    <script src="https://js.onclckmn.com/static/onclicka.js" data-admpid="{{ spot_id }}"></script>
+    <!-- OnClickA Rewarded Video TMA SDK (الرابط الرسمي الصحيح للفيديو) -->
+    <script src="https://js.onclckvd.com/in-stream-ad-admanager/tma.js"></script>
 
     <!-- Google Fonts: Heebo -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -241,13 +241,12 @@ HTML_TEMPLATE = """
     </div>
 
     <script>
-        const ONCLICKA_SPOT_ID = {{ spot_id | tojson }};
+        const ONCLICKA_SPOT_ID = Number({{ spot_id | tojson }});
         const REQUIRED_TASKS = {{ required_tasks }};
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
 
-        // يبدأ دائماً من 0 عند كل فتح للتطبيق
         let currentTasks = 0;
         let isWaiting = false;
 
@@ -273,47 +272,42 @@ HTML_TEMPLATE = """
             } catch (e) {}
         }
 
-        // تهيئة محرك إعلانات OnClickA TMA
-        function initOnClickA() {
-            if (window.initCdTma) {
-                window.initCdTma({ id: String(ONCLICKA_SPOT_ID) })
+        // تهيئة محرك إعلانات OnClickA TMA بالطريقة الرسمية
+        function initAdEngine() {
+            if (typeof window.initCdTma === "function") {
+                window.initCdTma({ id: ONCLICKA_SPOT_ID })
                     .then(show => {
-                        window.showTmaAd = show;
-                        console.log("OnClickA TMA initialized successfully");
+                        window.show = show;
                     })
-                    .catch(e => console.error("OnClickA TMA init error:", e));
+                    .catch(e => {
+                        console.log("OnClickA init error:", e);
+                    });
             }
         }
 
-        // محاولة التهيئة عند تحميل الصفحة وبعد اكتمال السكربت
-        window.addEventListener("load", initOnClickA);
-        initOnClickA();
+        window.addEventListener("DOMContentLoaded", initAdEngine);
+        window.addEventListener("load", initAdEngine);
 
-        // عرض إعلان OnClickA TMA Rewarded Video
         function showRewardedAd(onComplete) {
-            if (typeof window.showTmaAd === "function") {
-                window.showTmaAd()
+            if (typeof window.show === "function") {
+                window.show()
                     .then(() => {
-                        console.log("TMA ad played");
                         onComplete();
                     })
-                    .catch((e) => {
-                        console.warn("TMA ad skipped or error:", e);
+                    .catch(e => {
+                        console.log("Ad error or no fill:", e);
                         onComplete();
                     });
+            } else if (typeof window.initCdTma === "function") {
+                window.initCdTma({ id: ONCLICKA_SPOT_ID })
+                    .then(show => {
+                        window.show = show;
+                        return show();
+                    })
+                    .then(() => onComplete())
+                    .catch(() => onComplete());
             } else {
-                // محاولة إعادة التهيئة إذا تأخر تحميل السكربت
-                if (window.initCdTma) {
-                    window.initCdTma({ id: String(ONCLICKA_SPOT_ID) })
-                        .then(show => {
-                            window.showTmaAd = show;
-                            return show();
-                        })
-                        .then(() => onComplete())
-                        .catch(() => onComplete());
-                } else {
-                    onComplete();
-                }
+                onComplete();
             }
         }
 
@@ -382,7 +376,6 @@ HTML_TEMPLATE = """
             }
         }
 
-        // زر المشاركة العلوي: بدون اهتزاز وبدون احتساب أي مهمة
         function handleShare() {
             const fullShareText = `${SHARE_MESSAGE}\n${SHARE_LINK}`;
             const tgShareUrl = `https://t.me/share/url?url=%20&text=${encodeURIComponent(fullShareText)}`;
@@ -394,7 +387,6 @@ HTML_TEMPLATE = """
             }
         }
 
-        // الزر السفلي: يهتز عند الضغط ويحتسب الأولى تلقائياً ثم يعرض إعلان OnClickA TMA
         function handleUnlock() {
             triggerHaptic('heavy');
             if (isWaiting) return;
