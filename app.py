@@ -4,7 +4,13 @@ from flask import Flask, render_template_string, make_response
 app = Flask(__name__)
 
 # --- الإعدادات الأساسية القابلة للتعديل بسهولة ---
-ONCLICKA_SPOT_ID = "6156310"
+ONCLICKA_SPOT_IDS = [
+    6156310,
+    6156315,
+    6156316,
+    6156317,
+    6156318
+]
 REQUIRED_TASKS = 6
 SHARE_LINK = "https://t.me/joinchat/lNChVTjm0EVjZTMx"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
@@ -21,7 +27,7 @@ HTML_TEMPLATE = """
     <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-    <!-- OnClickA Rewarded Video TMA SDK (الرابط الرسمي الصحيح للفيديو) -->
+    <!-- OnClickA Rewarded Video TMA SDK -->
     <script src="https://js.onclckvd.com/in-stream-ad-admanager/tma.js"></script>
 
     <!-- Google Fonts: Heebo -->
@@ -241,7 +247,7 @@ HTML_TEMPLATE = """
     </div>
 
     <script>
-        const ONCLICKA_SPOT_ID = Number({{ spot_id | tojson }});
+        const SPOT_IDS = {{ spot_ids | tojson }};
         const REQUIRED_TASKS = {{ required_tasks }};
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
@@ -272,40 +278,24 @@ HTML_TEMPLATE = """
             } catch (e) {}
         }
 
-        // تهيئة محرك إعلانات OnClickA TMA بالطريقة الرسمية
-        function initAdEngine() {
-            if (typeof window.initCdTma === "function") {
-                window.initCdTma({ id: ONCLICKA_SPOT_ID })
-                    .then(show => {
-                        window.show = show;
-                    })
-                    .catch(e => {
-                        console.log("OnClickA init error:", e);
-                    });
-            }
+        // اختيار Spot ID مستقل لكل خطوة من الخطوات الخمس بالتسلسل
+        function getCurrentSpotId() {
+            const index = Math.max(0, (currentTasks - 1) % SPOT_IDS.length);
+            return Number(SPOT_IDS[index]);
         }
 
-        window.addEventListener("DOMContentLoaded", initAdEngine);
-        window.addEventListener("load", initAdEngine);
-
-        function showRewardedAd(onComplete) {
-            if (typeof window.show === "function") {
-                window.show()
+        function showOnClickAAd(onComplete) {
+            const spotId = getCurrentSpotId();
+            if (typeof window.initCdTma === "function") {
+                window.initCdTma({ id: spotId })
+                    .then(show => show())
                     .then(() => {
                         onComplete();
                     })
                     .catch(e => {
-                        console.log("Ad error or no fill:", e);
+                        console.log("Ad error for spot " + spotId + ":", e);
                         onComplete();
                     });
-            } else if (typeof window.initCdTma === "function") {
-                window.initCdTma({ id: ONCLICKA_SPOT_ID })
-                    .then(show => {
-                        window.show = show;
-                        return show();
-                    })
-                    .then(() => onComplete())
-                    .catch(() => onComplete());
             } else {
                 onComplete();
             }
@@ -419,7 +409,7 @@ HTML_TEMPLATE = """
             unlockBtn.disabled = true;
             unlockBtnText.textContent = "טוען סרטון... ⏳";
 
-            showRewardedAd(() => {
+            showOnClickAAd(() => {
                 isWaiting = false;
                 incrementTask(5);
             });
@@ -435,7 +425,7 @@ HTML_TEMPLATE = """
 def home():
     response = make_response(render_template_string(
         HTML_TEMPLATE,
-        spot_id=ONCLICKA_SPOT_ID,
+        spot_ids=ONCLICKA_SPOT_IDS,
         required_tasks=REQUIRED_TASKS,
         share_link=SHARE_LINK,
         share_message=SHARE_MESSAGE,
