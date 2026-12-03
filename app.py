@@ -12,7 +12,7 @@ ONCLICKA_SPOT_IDS = [
     6156318
 ]
 REQUIRED_TASKS = 6
-SHARE_LINK = "https://t.me/joinchat/lNChVTjm0EVjZTMx"
+SHARE_LINK = "https://t.me/joinchat/ojcPK7uJIms4MTU9"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
 UNLOCK_REDIRECT_LINK = ""
 
