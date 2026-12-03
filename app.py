@@ -27,9 +27,6 @@ HTML_TEMPLATE = """
     <!-- Telegram WebApp SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
 
-    <!-- OnClickA Rewarded Video TMA SDK -->
-    <script src="https://js.onclckvd.com/in-stream-ad-admanager/tma.js"></script>
-
     <!-- Google Fonts: Heebo -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -278,27 +275,45 @@ HTML_TEMPLATE = """
             } catch (e) {}
         }
 
-        // اختيار Spot ID مستقل لكل خطوة من الخطوات الخمس بالتسلسل
         function getCurrentSpotId() {
             const index = Math.max(0, (currentTasks - 1) % SPOT_IDS.length);
             return Number(SPOT_IDS[index]);
         }
 
-        function showOnClickAAd(onComplete) {
-            const spotId = getCurrentSpotId();
-            if (typeof window.initCdTma === "function") {
-                window.initCdTma({ id: spotId })
-                    .then(show => show())
-                    .then(() => {
-                        onComplete();
-                    })
-                    .catch(e => {
-                        console.log("Ad error for spot " + spotId + ":", e);
-                        onComplete();
-                    });
-            } else {
-                onComplete();
+        // إعادة حقن السكربت برقم Spot ID مختلف مع كاسر للكاش في كل ضغطة
+        function loadFreshScriptAndShowAd(spotId, onComplete) {
+            const oldScript = document.getElementById("onclicka-tma-sdk");
+            if (oldScript) {
+                oldScript.remove();
             }
+            window.initCdTma = undefined;
+
+            const script = document.createElement("script");
+            script.id = "onclicka-tma-sdk";
+            script.src = `https://js.onclckvd.com/in-stream-ad-admanager/tma.js?spot=${spotId}&t=${Date.now()}`;
+            script.async = true;
+
+            script.onload = () => {
+                if (typeof window.initCdTma === "function") {
+                    window.initCdTma({ id: spotId })
+                        .then(show => show())
+                        .then(() => {
+                            onComplete();
+                        })
+                        .catch(e => {
+                            console.log("Ad error for spot " + spotId + ":", e);
+                            onComplete();
+                        });
+                } else {
+                    onComplete();
+                }
+            };
+
+            script.onerror = () => {
+                onComplete();
+            };
+
+            document.head.appendChild(script);
         }
 
         function updateUI() {
@@ -409,7 +424,8 @@ HTML_TEMPLATE = """
             unlockBtn.disabled = true;
             unlockBtnText.textContent = "טוען סרטון... ⏳";
 
-            showOnClickAAd(() => {
+            const spotId = getCurrentSpotId();
+            loadFreshScriptAndShowAd(spotId, () => {
                 isWaiting = false;
                 incrementTask(5);
             });
