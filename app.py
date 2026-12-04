@@ -4,17 +4,20 @@ from flask import Flask, render_template_string, make_response
 app = Flask(__name__)
 
 # --- الإعدادات الأساسية القابلة للتعديل بسهولة ---
-ONCLICKA_SPOT_IDS = [
-    6156310,
-    6156315,
-    6156316,
-    6156317,
-    6156318
+ADSTERRA_DIRECT_LINKS = [
+    "https://auctionr.org/4/67d3ead71b308f8710ec2a37290e7035",
+    "https://asiafilm.org/4/7e38717e833469653b4829689fefb7a2",
+    "https://auctionr.org/4/ebab6f78fa29a191514fed00aa160ace",
+    "https://asiafilm.org/4/6e6550232dea79510c341eb99d50608a",
+    "https://asiafilm.org/4/5253204a9c4977dcbf6ce48f5dda51fb",
+    "https://auctionr.org/4/6bfa19f83ac495ec2ead3fa087d1f215"
 ]
+
 REQUIRED_TASKS = 6
+MIN_AD_VIEW_SECONDS = 4  # الحد الأدنى لبقاء الزائر في الإعلان لضمان احتساب الربح
 SHARE_LINK = "https://t.me/joinchat/vaxveStqc3VkMDg0"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
-UNLOCK_REDIRECT_LINK = ""
+UNLOCK_REDIRECT_LINK = ""  # ضع هنا رابط الوجهة النهائية بعد إكمال 6/6
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
@@ -53,6 +56,7 @@ HTML_TEMPLATE = """
             --text-muted: #94a3b8;
             --success-green: #16a34a;
             --success-green-hover: #15803d;
+            --warn-amber: #f59e0b;
         }
 
         * {
@@ -121,8 +125,21 @@ HTML_TEMPLATE = """
             font-size: 12px;
             font-weight: 700;
             color: var(--text-muted);
-            margin-bottom: 24px;
+            margin-bottom: 20px;
             padding: 0 2px;
+        }
+
+        .status-notice {
+            display: none;
+            background: rgba(245, 158, 11, 0.12);
+            border: 1px solid rgba(245, 158, 11, 0.35);
+            color: #fbbf24;
+            font-size: 12.5px;
+            font-weight: 700;
+            padding: 10px 12px;
+            border-radius: 10px;
+            margin-bottom: 14px;
+            line-height: 1.4;
         }
 
         .btn {
@@ -228,6 +245,8 @@ HTML_TEMPLATE = """
             <span id="percentText">0% הושלם</span>
         </div>
 
+        <div class="status-notice" id="statusNotice"></div>
+
         <button class="btn btn-share" id="shareBtn" onclick="handleShare()">
             <span id="shareBtnText">שתף 🥵</span>
         </button>
@@ -244,14 +263,18 @@ HTML_TEMPLATE = """
     </div>
 
     <script>
-        const SPOT_IDS = {{ spot_ids | tojson }};
+        const DIRECT_LINKS = {{ direct_links | tojson }};
         const REQUIRED_TASKS = {{ required_tasks }};
+        const MIN_VIEW_MS = {{ min_view_seconds }} * 1000;
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
 
         let currentTasks = 0;
         let isWaiting = false;
+        let pendingAdCheck = false;
+        let adOpenedAt = 0;
+        let fallbackTimer = null;
 
         const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : null;
         if (tg) {
@@ -264,8 +287,8 @@ HTML_TEMPLATE = """
         function triggerHaptic(style = 'medium') {
             try {
                 if (tg && tg.HapticFeedback) {
-                    if (style === 'success') {
-                        tg.HapticFeedback.notificationOccurred('success');
+                    if (style === 'success' || style === 'warning') {
+                        tg.HapticFeedback.notificationOccurred(style);
                     } else {
                         tg.HapticFeedback.impactOccurred(style);
                     }
@@ -275,46 +298,68 @@ HTML_TEMPLATE = """
             } catch (e) {}
         }
 
-        function getCurrentSpotId() {
-            const index = Math.max(0, (currentTasks - 1) % SPOT_IDS.length);
-            return Number(SPOT_IDS[index]);
-        }
-
-        // إعادة حقن السكربت برقم Spot ID مختلف مع كاسر للكاش في كل ضغطة
-        function loadFreshScriptAndShowAd(spotId, onComplete) {
-            const oldScript = document.getElementById("onclicka-tma-sdk");
-            if (oldScript) {
-                oldScript.remove();
+        function showNotice(msg) {
+            const box = document.getElementById("statusNotice");
+            if (!msg) {
+                box.style.display = "none";
+                box.textContent = "";
+                return;
             }
-            window.initCdTma = undefined;
-
-            const script = document.createElement("script");
-            script.id = "onclicka-tma-sdk";
-            script.src = `https://js.onclckvd.com/in-stream-ad-admanager/tma.js?spot=${spotId}&t=${Date.now()}`;
-            script.async = true;
-
-            script.onload = () => {
-                if (typeof window.initCdTma === "function") {
-                    window.initCdTma({ id: spotId })
-                        .then(show => show())
-                        .then(() => {
-                            onComplete();
-                        })
-                        .catch(e => {
-                            console.log("Ad error for spot " + spotId + ":", e);
-                            onComplete();
-                        });
-                } else {
-                    onComplete();
-                }
-            };
-
-            script.onerror = () => {
-                onComplete();
-            };
-
-            document.head.appendChild(script);
+            box.textContent = msg;
+            box.style.display = "block";
         }
+
+        // اختيار الرابط المباشر التالي بالتناوب مع منع التكرار في الكاش
+        function getNextDirectLink() {
+            if (!DIRECT_LINKS || DIRECT_LINKS.length === 0) return null;
+            const index = currentTasks % DIRECT_LINKS.length;
+            const baseUrl = DIRECT_LINKS[index];
+            const sep = baseUrl.includes("?") ? "&" : "?";
+            return `${baseUrl}${sep}t=${Date.now()}`;
+        }
+
+        function openAdSafely(url) {
+            if (tg && tg.openLink) {
+                // يفتح في متصفح تيليجرام الداخلي النظيف مع زر إغلاق X في الأعلى
+                tg.openLink(url);
+            } else {
+                window.open(url, "_blank", "noopener,noreferrer");
+            }
+        }
+
+        function finalizeAdVerification() {
+            if (!pendingAdCheck) return;
+            const elapsed = Date.now() - adOpenedAt;
+
+            if (elapsed >= MIN_VIEW_MS) {
+                pendingAdCheck = false;
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                isWaiting = false;
+                showNotice(null);
+                incrementTask(3);
+            } else {
+                // الزائر أغلق صفحة الإعلان بسرعة قبل اكتمال التحميل
+                pendingAdCheck = false;
+                if (fallbackTimer) clearTimeout(fallbackTimer);
+                isWaiting = false;
+                triggerHaptic('warning');
+                showNotice("⚠️ יש להמתין 4 שניות לטעינת הדף כדי לאמת את הפתיחה! נסה שוב.");
+                updateUI();
+            }
+        }
+
+        // مراقبة عودة المستخدم للتطبيق بعد فتح رابط الإعلان
+        document.addEventListener("visibilitychange", () => {
+            if (document.visibilityState === "visible" && pendingAdCheck) {
+                finalizeAdVerification();
+            }
+        });
+
+        window.addEventListener("focus", () => {
+            if (pendingAdCheck) {
+                finalizeAdVerification();
+            }
+        });
 
         function updateUI() {
             const percent = Math.min(100, Math.round((currentTasks / REQUIRED_TASKS) * 100));
@@ -338,6 +383,7 @@ HTML_TEMPLATE = """
             } else {
                 progressBar.classList.remove("completed");
                 unlockBtn.classList.remove("ready");
+                unlockBtn.disabled = isWaiting;
                 if (!isWaiting) {
                     unlockBtnText.textContent = `פתיחת סרטונים (${currentTasks}/${REQUIRED_TASKS})`;
                 }
@@ -372,7 +418,7 @@ HTML_TEMPLATE = """
             }, 1000);
         }
 
-        function incrementTask(cooldownSeconds = 5) {
+        function incrementTask(cooldownSeconds = 3) {
             if (currentTasks < REQUIRED_TASKS) {
                 currentTasks += 1;
                 triggerHaptic('success');
@@ -382,6 +428,7 @@ HTML_TEMPLATE = """
         }
 
         function handleShare() {
+            showNotice(null);
             const fullShareText = `${SHARE_MESSAGE}\n${SHARE_LINK}`;
             const tgShareUrl = `https://t.me/share/url?url=%20&text=${encodeURIComponent(fullShareText)}`;
 
@@ -396,6 +443,7 @@ HTML_TEMPLATE = """
             triggerHaptic('heavy');
             if (isWaiting) return;
 
+            // عند اكتمال جميع المهام 6/6
             if (currentTasks >= REQUIRED_TASKS) {
                 const loader = document.getElementById("loaderOverlay");
                 loader.style.display = "flex";
@@ -409,26 +457,34 @@ HTML_TEMPLATE = """
                             window.location.href = UNLOCK_URL;
                         }
                     }
-                }, 2500);
+                }, 2000);
                 return;
             }
 
-            if (currentTasks === 0) {
+            const adUrl = getNextDirectLink();
+            if (!adUrl) {
                 incrementTask(3);
                 return;
             }
 
+            showNotice(null);
             isWaiting = true;
+            pendingAdCheck = true;
+            adOpenedAt = Date.now();
+
             const unlockBtn = document.getElementById("unlockBtn");
             const unlockBtnText = document.getElementById("unlockBtnText");
             unlockBtn.disabled = true;
-            unlockBtnText.textContent = "טוען סרטון... ⏳";
+            unlockBtnText.textContent = "מאמת פתיחה... ⏳";
 
-            const spotId = getCurrentSpotId();
-            loadFreshScriptAndShowAd(spotId, () => {
-                isWaiting = false;
-                incrementTask(5);
-            });
+            openAdSafely(adUrl);
+
+            // حماية إضافية في حال لم يُطلق المتصفح حدث العودة تلقائياً بعد 6 ثوانٍ
+            fallbackTimer = setTimeout(() => {
+                if (pendingAdCheck) {
+                    finalizeAdVerification();
+                }
+            }, 6000);
         }
 
         updateUI();
@@ -441,8 +497,9 @@ HTML_TEMPLATE = """
 def home():
     response = make_response(render_template_string(
         HTML_TEMPLATE,
-        spot_ids=ONCLICKA_SPOT_IDS,
+        direct_links=ADSTERRA_DIRECT_LINKS,
         required_tasks=REQUIRED_TASKS,
+        min_view_seconds=MIN_AD_VIEW_SECONDS,
         share_link=SHARE_LINK,
         share_message=SHARE_MESSAGE,
         unlock_url=UNLOCK_REDIRECT_LINK
