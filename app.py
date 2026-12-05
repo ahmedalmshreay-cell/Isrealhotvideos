@@ -14,7 +14,7 @@ ADSTERRA_DIRECT_LINKS = [
 ]
 
 REQUIRED_TASKS = 6
-MIN_AD_VIEW_SECONDS = 9  # الحد الأدنى لبقاء الزائر في الإعلان لضمان احتساب الربح
+MIN_AD_VIEW_SECONDS = 9  # الحد الأدنى لبقاء الزائر في الإعلان (9 ثوانٍ) لضمان أعلى أرباح
 SHARE_LINK = "https://t.me/joinchat/vaxveStqc3VkMDg0"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
 UNLOCK_REDIRECT_LINK = "https://t.me/+xuHrKOK59Y00YzZl"  # ضع هنا رابط الوجهة النهائية بعد إكمال 6/6
@@ -265,7 +265,8 @@ HTML_TEMPLATE = """
     <script>
         const DIRECT_LINKS = {{ direct_links | tojson }};
         const REQUIRED_TASKS = {{ required_tasks }};
-        const MIN_VIEW_MS = {{ min_view_seconds }} * 1000;
+        const MIN_VIEW_SECONDS = {{ min_view_seconds }};
+        const MIN_VIEW_MS = MIN_VIEW_SECONDS * 1000;
         const SHARE_LINK = {{ share_link | tojson }};
         const SHARE_MESSAGE = {{ share_message | tojson }};
         const UNLOCK_URL = {{ unlock_url | tojson }};
@@ -320,7 +321,6 @@ HTML_TEMPLATE = """
 
         function openAdSafely(url) {
             if (tg && tg.openLink) {
-                // يفتح في متصفح تيليجرام الداخلي النظيف مع زر إغلاق X في الأعلى
                 tg.openLink(url);
             } else {
                 window.open(url, "_blank", "noopener,noreferrer");
@@ -338,17 +338,15 @@ HTML_TEMPLATE = """
                 showNotice(null);
                 incrementTask(3);
             } else {
-                // الزائر أغلق صفحة الإعلان بسرعة قبل اكتمال التحميل
                 pendingAdCheck = false;
                 if (fallbackTimer) clearTimeout(fallbackTimer);
                 isWaiting = false;
                 triggerHaptic('warning');
-                showNotice("⚠️ יש להמתין 9 שניות לטעינת הדף כדי לאמת את הפתיחה! נסה שוב.");
+                showNotice(`⚠️ יש להמתין ${MIN_VIEW_SECONDS} שניות לטעינת הדף כדי לאמת את הפתיחה! נסה שוב.`);
                 updateUI();
             }
         }
 
-        // مراقبة عودة المستخدم للتطبيق بعد فتح رابط الإعلان
         document.addEventListener("visibilitychange", () => {
             if (document.visibilityState === "visible" && pendingAdCheck) {
                 finalizeAdVerification();
@@ -443,7 +441,6 @@ HTML_TEMPLATE = """
             triggerHaptic('heavy');
             if (isWaiting) return;
 
-            // عند اكتمال جميع المهام 6/6
             if (currentTasks >= REQUIRED_TASKS) {
                 const loader = document.getElementById("loaderOverlay");
                 loader.style.display = "flex";
@@ -479,12 +476,12 @@ HTML_TEMPLATE = """
 
             openAdSafely(adUrl);
 
-            // حماية إضافية في حال لم يُطلق المتصفح حدث العودة تلقائياً بعد 6 ثوانٍ
+            // حماية احتياطية بعد 11 ثانية في حال لم يلتقط المتصفح حدث العودة تلقائياً
             fallbackTimer = setTimeout(() => {
                 if (pendingAdCheck) {
                     finalizeAdVerification();
                 }
-            }, 6000);
+            }, (MIN_VIEW_SECONDS + 2) * 1000);
         }
 
         updateUI();
