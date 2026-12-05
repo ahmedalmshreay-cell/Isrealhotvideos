@@ -17,7 +17,7 @@ REQUIRED_TASKS = 6
 MIN_AD_VIEW_SECONDS = 9  # الحد الأدنى لبقاء الزائر في الإعلان (9 ثوانٍ) لضمان أعلى أرباح
 SHARE_LINK = "https://t.me/joinchat/vaxveStqc3VkMDg0"
 SHARE_MESSAGE = "🔥 סרטונים בלעדיים בחינם! 🔞 לצפייה מיידית 👇"
-UNLOCK_REDIRECT_LINK = "https://t.me/+xuHrKOK59Y00YzZl"  # ضع هنا رابط الوجهة النهائية بعد إكمال 6/6
+UNLOCK_REDIRECT_LINK = "https://t.me/+mRTZKrCcsfdhODcx"  # ضع هنا رابط الوجهة النهائية بعد إكمال 6/6
 
 HTML_TEMPLATE = """
 <!DOCTYPE html>
